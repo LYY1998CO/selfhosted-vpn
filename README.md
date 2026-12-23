@@ -1,50 +1,71 @@
 # selfhosted-vpn
 
-Self-hosted, open-source exit-node VPN / proxy control plane built in **Go**, using **`sing-box`** as the default data plane.
+Self-hosted, open-source exit-node VPN / proxy manager built in **Go**, using **`sing-box`** (`VLESS + Reality`) as the default data plane.
 
-## Goals
-- Replace paid third-party VPN subscriptions with a lightweight, self-hosted alternative you control.
-- Reuse battle-tested transport and routing (`sing-box`) rather than custom cryptography.
-- Low memory footprint tailored for free-tier cloud VMs (e.g., 1 GB RAM instances).
-- Pluggable `dataplane.Adapter` interface so additional backends (`Xray`, `WireGuard`) can be added later.
+## Features (v0.1.0)
+- **Zero paid domain/certificate required:** Generates real X25519 Reality keypairs and random short IDs via Go's `crypto/ecdh` and `crypto/rand`.
+- **Single-binary CLI (`vpnctl`):** Zero external Go dependencies; cross-compiles cleanly for Linux (amd64/arm64), macOS (amd64/arm64), and Windows (amd64).
+- **Multi-user management:** `user add`, `user list`, `user revoke` (refuses to delete the last user).
+- **Split-tunnel routing:** Configure `default_route` (`proxy` or `direct`), `proxy_domains`, `proxy_cidrs`, and `direct_cidrs`.
+- **Ready-to-use client export:**
+  - `render-client` for `sing-box` JSON (local mixed SOCKS5/HTTP proxy or optional `-tun` with remote DNS)
+  - `export-uri` for standard `vless://` share links (compatible with `sing-box`, `v2rayN`, `Shadowrocket`, `NekoBox`)
+- **Free-tier friendly deployment:** Docker Compose template capped at `128m` memory for 1 GB RAM VPS instances (such as Oracle Cloud Always Free).
 
-## Stack
-- **Control Plane / CLI:** Go (`cmd/vpnctl`), zero external dependencies for the core skeleton.
-- **Data Plane:** `sing-box` (server + client configuration rendering).
-- **Deployment:** Minimal Docker Compose template (`deploy/docker-compose.yml`).
+## End-to-End Quick Start
 
-## Quick Start
-
+### 1. Build `vpnctl`
 ```bash
-# Run unit tests
-go test ./...
+make build
+# Binary is at ./bin/vpnctl (or download from GitHub Releases)
+```
 
-# Initialize a starter deployment config (ignored by git via config.local.*)
-go run ./cmd/vpnctl init -server your-vps.example.com
+### 2. Initialize deployment config on your machine
+```bash
+./bin/vpnctl init -server <YOUR_VPS_PUBLIC_IP> -port 443 -sni www.cloudflare.com
+./bin/vpnctl validate -config config.local.json
+```
 
-# Render sing-box server and client configs
-go run ./cmd/vpnctl render-server -config config.local.json
-go run ./cmd/vpnctl render-client -config config.local.json -user default
+### 3. Manage users & split-tunnel rules
+```bash
+./bin/vpnctl user add -config config.local.json -name phone
+./bin/vpnctl user list -config config.local.json
+./bin/vpnctl route set -config config.local.json -default proxy -direct-cidrs 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+```
+
+### 4. Render & deploy server config to your VPS
+```bash
+./bin/vpnctl render-server -config config.local.json -out deploy/sing-box-server.json
+# Copy deploy/ to your VPS and start:
+./deploy/install.sh deploy/sing-box-server.json
+```
+
+### 5. Connect from your device
+```bash
+# Option A: Import share URI into your preferred client app
+./bin/vpnctl export-uri -config config.local.json -user default
+
+# Option B: Render sing-box client JSON (add -tun for system-wide TUN routing)
+./bin/vpnctl render-client -config config.local.json -user default -out client.json
+```
+
+## Development
+```bash
+make test     # Run unit tests
+make vet      # Run go vet
+make release  # Cross-compile release binaries into dist/
 ```
 
 ## Directory Layout
 ```text
 cmd/vpnctl/                  CLI entrypoint
-internal/config/             Declarative deployment & routing models
-internal/control/            UUID generation & config file IO (0600)
+internal/config/             Declarative deployment, Reality & routing models
+internal/control/            X25519 keygen, UUIDs, user CRUD & 0600 config IO
 internal/dataplane/          Pluggable data plane adapter interface
-internal/dataplane/singbox/  sing-box JSON renderer & unit tests
-deploy/                      Docker Compose deployment template
-docs/architecture.md         Architecture notes
+internal/dataplane/singbox/  sing-box JSON renderer & vless:// URI exporter
+deploy/                      Docker Compose template & install.sh
+.github/workflows/ci.yml     CI & tag-based GitHub Release workflow
 ```
-
-## Roadmap
-- [x] Go control-plane skeleton & pluggable `dataplane.Adapter`
-- [x] Initial `sing-box` server/client config renderer + unit tests
-- [ ] Add TLS / Reality keypair generation and config wiring
-- [ ] Add user management subcommands (`user add`, `user list`, `user revoke`)
-- [ ] Add client TUN inbound & DNS split-routing options
-- [ ] Add automated VPS bootstrap script & optional lightweight Web UI
 
 ## License
 MIT (feel free to change before publishing).
