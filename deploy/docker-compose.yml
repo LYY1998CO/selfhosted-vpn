@@ -1,0 +1,11 @@
+services:
+  sing-box:
+    image: ghcr.io/sagernet/sing-box:latest
+    container_name: selfhosted-vpn-singbox
+    restart: unless-stopped
+    command: ["run", "-c", "/etc/sing-box/config.json"]
+    network_mode: host
+    volumes:
+      - ./sing-box-server.json:/etc/sing-box/config.json:ro
+    # Keep memory footprint small for 1 GB free-tier VPS instances
+    mem_limit: 128m

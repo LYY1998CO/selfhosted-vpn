@@ -1,31 +1,50 @@
 # selfhosted-vpn
 
-Self-hosted, open-source VPN / private networking project designed to replace paid VPN services with infrastructure you control.
+Self-hosted, open-source exit-node VPN / proxy control plane built in **Go**, using **`sing-box`** as the default data plane.
 
 ## Goals
-- Replace paid VPN services with a free, self-hosted alternative.
-- Reuse battle-tested cryptographic protocols and data planes (e.g., WireGuard / standard TLS or QUIC transports) rather than custom crypto.
-- Simple deployment (single binary / Docker) and clean client configuration management.
+- Replace paid third-party VPN subscriptions with a lightweight, self-hosted alternative you control.
+- Reuse battle-tested transport and routing (`sing-box`) rather than custom cryptography.
+- Low memory footprint tailored for free-tier cloud VMs (e.g., 1 GB RAM instances).
+- Pluggable `dataplane.Adapter` interface so additional backends (`Xray`, `WireGuard`) can be added later.
 
-## Planned Architecture
-See [docs/architecture.md](docs/architecture.md).
+## Stack
+- **Control Plane / CLI:** Go (`cmd/vpnctl`), zero external dependencies for the core skeleton.
+- **Data Plane:** `sing-box` (server + client configuration rendering).
+- **Deployment:** Minimal Docker Compose template (`deploy/docker-compose.yml`).
 
-## Roadmap
-- [ ] Confirm architecture: Mesh private network (Tailscale-like) vs. VPS exit-node VPN / proxy
-- [ ] Decide implementation language & runtime (Go / Rust)
-- [ ] Define control-plane protocol & key provisioning flow
-- [ ] Build server bootstrap / config generator & Docker deployment
-- [ ] Build client CLI / tunnel lifecycle manager
-- [ ] Add routing rules (full tunnel vs. split tunnel) & diagnostics
-- [ ] Optional Web admin dashboard
-
-## Getting Started (Local Development)
-This repository is initialized without a remote. To connect it to a Git remote later:
+## Quick Start
 
 ```bash
-git remote add origin <your-repo-url>
-git push -u origin main
+# Run unit tests
+go test ./...
+
+# Initialize a starter deployment config (ignored by git via config.local.*)
+go run ./cmd/vpnctl init -server your-vps.example.com
+
+# Render sing-box server and client configs
+go run ./cmd/vpnctl render-server -config config.local.json
+go run ./cmd/vpnctl render-client -config config.local.json -user default
 ```
+
+## Directory Layout
+```text
+cmd/vpnctl/                  CLI entrypoint
+internal/config/             Declarative deployment & routing models
+internal/control/            UUID generation & config file IO (0600)
+internal/dataplane/          Pluggable data plane adapter interface
+internal/dataplane/singbox/  sing-box JSON renderer & unit tests
+deploy/                      Docker Compose deployment template
+docs/architecture.md         Architecture notes
+```
+
+## Roadmap
+- [x] Go control-plane skeleton & pluggable `dataplane.Adapter`
+- [x] Initial `sing-box` server/client config renderer + unit tests
+- [ ] Add TLS / Reality keypair generation and config wiring
+- [ ] Add user management subcommands (`user add`, `user list`, `user revoke`)
+- [ ] Add client TUN inbound & DNS split-routing options
+- [ ] Add automated VPS bootstrap script & optional lightweight Web UI
 
 ## License
 MIT (feel free to change before publishing).
