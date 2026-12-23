@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SelfHosted VPN — Desktop</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --sidebar: #151822;
+      --card: #1a1e2b;
+      --card-hover: #202536;
+      --border: #2a3042;
+      --text: #e8ecf4;
+      --muted: #8b95ad;
+      --primary: #4f7cff;
+      --primary-hover: #3f6bf0;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      font-size: 14px;
+    }
+    .sidebar {
+      width: 220px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 20px 12px;
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 10px 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .brand-icon {
+      width: 30px; height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #4f7cff, #7c5cff);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 14px; color: #fff;
+    }
+    .brand-title { font-weight: 700; font-size: 15px; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+    .nav-btn {
+      width: 100%;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13.5px;
+      margin-bottom: 4px;
+      transition: all .15s;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .nav-btn:hover { background: var(--card); color: var(--text); }
+    .nav-btn.active {
+      background: rgba(79, 124, 255, 0.14);
+      color: #7ea0ff;
+      border-color: rgba(79, 124, 255, 0.35);
+      font-weight: 600;
+    }
+    .sidebar-foot {
+      margin-top: auto;
+      padding: 12px 10px 0;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+      background: var(--muted);
+    }
+    .dot.ok { background: var(--success); }
+    .dot.warn { background: var(--warning); }
+    .main {
+      flex: 1;
+      padding: 28px 32px;
+      overflow-y: auto;
+      max-width: 980px;
+    }
+    .page { display: none; }
+    .page.active { display: block; }
+    h1 { font-size: 22px; margin-bottom: 6px; }
+    .subtitle { color: var(--muted); font-size: 13px; margin-bottom: 22px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .connect-hero {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    .power-btn {
+      width: 132px; height: 132px;
+      border-radius: 50%;
+      border: 3px solid var(--border);
+      background: #141824;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .2s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .power-btn:hover { border-color: var(--primary); transform: scale(1.03); }
+    .power-btn.connected {
+      border-color: var(--success);
+      background: rgba(34, 197, 94, 0.12);
+      color: #4ade80;
+      box-shadow: 0 0 28px rgba(34, 197, 94, 0.18);
+    }
+    .power-icon { font-size: 28px; }
+    .hero-info { flex: 1; min-width: 240px; }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(139, 149, 173, 0.15);
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .status-pill.on { background: rgba(34, 197, 94, 0.15); color: #4ade80; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+    .stat-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .stat-val { font-size: 15px; font-weight: 600; word-break: break-all; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    input, select, textarea {
+      width: 100%;
+      background: #12151e;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+    textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; min-height: 76px; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .btn {
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card-hover);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    .btn:hover { background: #2a3146; }
+    .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn.primary:hover { background: var(--primary-hover); }
+    .btn.danger { color: #f87171; border-color: rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.08); }
+    .btn.danger:hover { background: rgba(239, 68, 68, 0.16); }
+    .btn.sm { padding: 6px 10px; font-size: 12px; }
+    .banner {
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      margin-bottom: 16px;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      background: rgba(245, 158, 11, 0.1);
+      color: #fbbf24;
+      display: none;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); font-size: 13px; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    .log-box {
+      background: #0b0d12;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      max-height: 400px;
+      overflow-y: auto;
+      line-height: 1.6;
+    }
+    .log-warn { color: #fbbf24; }
+    .log-error { color: #f87171; }
+    .log-time { color: var(--muted); margin-right: 8px; }
+    .toast {
+      position: fixed;
+      bottom: 22px; right: 24px;
+      background: #23283a;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s;
+      box-shadow: 0 8px 24px rgba(0,0,0,.35);
+    }
+    .toast.show { opacity: 1; }
+    @media (max-width: 720px) {
+      body { flex-direction: column; }
+      .sidebar { width: 100%; flex-direction: row; overflow-x: auto; padding: 10px; border-right: none; border-bottom: 1px solid var(--border); align-items: center; }
+      .brand { border-bottom: none; margin-bottom: 0; padding: 0 12px 0 4px; }
+      .sidebar-foot { display: none; }
+      .nav-btn { width: auto; white-space: nowrap; margin-bottom: 0; }
+      .main { padding: 18px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">V</div>
+      <div>
+        <div class="brand-title">SelfHosted VPN</div>
+        <div class="brand-sub">v0.2.0 · sing-box</div>
+      </div>
+    </div>
+    <button class="nav-btn active" data-page="dashboard">⚡ 连接</button>
+    <button class="nav-btn" data-page="users">👥 用户与订阅</button>
+    <button class="nav-btn" data-page="routing">🔀 分流规则</button>
+    <button class="nav-btn" data-page="server">🖥️ 服务端配置</button>
+    <button class="nav-btn" data-page="logs">📄 运行日志</button>
+    <div class="sidebar-foot">
+      <div><span id="sb-dot" class="dot"></span><span id="sb-text">检测内核中...</span></div>
+      <div style="margin-top:6px;">本地控制面 · 127.0.0.1</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- Dashboard -->
+    <section id="page-dashboard" class="page active">
+      <h1>连接控制台</h1>
+      <div class="subtitle">一键启停本地 sing-box 隧道，管理代理模式与当前出口节点。</div>
+
+      <div id="sb-banner" class="banner">
+        未检测到 <strong>sing-box</strong> 内核可执行文件。你仍然可以在本界面完成节点配置、用户管理、导出 <code>vless://</code> 链接或服务端 JSON；如需直接一键连接，请将 <code>sing-box.exe</code>（或 <code>sing-box</code>）放到 <code>vpn-desktop</code> 同级目录或系统 <code>PATH</code> 中。
+      </div>
+
+      <div class="card">
+        <div class="connect-hero">
+          <button id="power-btn" class="power-btn">
+            <span class="power-icon">⏻</span>
+            <span id="power-label">点击连接</span>
+          </button>
+          <div class="hero-info">
+            <div id="status-pill" class="status-pill">未连接</div>
+            <div class="grid-2" style="margin-top:6px;">
+              <div>
+                <label for="conn-user">当前用户</label>
+                <select id="conn-user"></select>
+              </div>
+              <div>
+                <label for="conn-mode">代理模式</label>
+                <select id="conn-mode">
+                  <option value="mixed">本地混合代理 (SOCKS5 / HTTP)</option>
+                  <option value="tun">系统级 TUN 接管 (含 DoH DNS)</option>
+                </select>
+              </div>
+              <div>
+                <label for="conn-port">本地监听端口</label>
+                <input id="conn-port" type="number" value="10808" min="1" max="65535" />
+              </div>
+              <div>
+                <div class="stat-label">运行时间</div>
+                <div id="stat-uptime" class="stat-val" style="padding-top:8px;">—</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="stat-label">当前出口服务器</div>
+          <div id="stat-server" class="stat-val">—</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">Reality SNI 伪装域名</div>
+          <div id="stat-sni" class="stat-val">—</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">已配置用户数</div>
+          <div id="stat-users" class="stat-val">—</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Users -->
+    <section id="page-users" class="page">
+      <h1>用户与订阅</h1>
+      <div class="subtitle">添加或吊销客户端账号，一键复制标准 <code>vless://</code> 链接或下载客户端 JSON。</div>
+
+      <div class="card">
+        <div class="row">
+          <input id="new-user-name" placeholder="输入新设备/用户名，例如 windows-pc 或 android-phone" style="max-width:340px;" />
+          <button id="add-user-btn" class="btn primary">+ 添加用户</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <table>
+          <thead>
+            <tr>
+              <th>用户名</th>
+              <th>UUID</th>
+              <th style="text-align:right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="users-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Routing -->
+    <section id="page-routing" class="page">
+      <h1>分流规则</h1>
+      <div class="subtitle">控制哪些域名或 IP 网段经由出口 VPS，哪些保持本地直连。</div>
+
+      <div class="card">
+        <div style="margin-bottom:14px; max-width:280px;">
+          <label for="route-default">默认路由策略</label>
+          <select id="route-default">
+            <option value="proxy">proxy（默认走出口 VPS）</option>
+            <option value="direct">direct（默认直连，仅命中规则走出口）</option>
+          </select>
+        </div>
+        <div style="margin-bottom:14px;">
+          <label for="route-proxy-domains">走出口的域名后缀（每行一个，例如 github.com）</label>
+          <textarea id="route-proxy-domains" placeholder="github.com&#10;example.org"></textarea>
+        </div>
+        <div style="margin-bottom:14px;">
+          <label for="route-proxy-cidrs">走出口的 IP 网段 / CIDR（每行一个）</label>
+          <textarea id="route-proxy-cidrs" placeholder="1.1.1.1/32"></textarea>
+        </div>
+        <div style="margin-bottom:16px;">
+          <label for="route-direct-cidrs">直连绕过的 IP 网段 / CIDR（每行一个）</label>
+          <textarea id="route-direct-cidrs" placeholder="10.0.0.0/8&#10;172.16.0.0/12&#10;192.168.0.0/16"></textarea>
+        </div>
+        <button id="save-routing-btn" class="btn primary">保存分流规则</button>
+      </div>
+    </section>
+
+    <!-- Server -->
+    <section id="page-server" class="page">
+      <h1>服务端配置</h1>
+      <div class="subtitle">配置你的免费 VPS（如 Oracle Cloud Always Free）出口地址与 VLESS + Reality 参数。</div>
+
+      <div class="card">
+        <div class="grid-2" style="margin-bottom:14px;">
+          <div>
+            <label for="srv-addr">VPS 公网 IP / 域名</label>
+            <input id="srv-addr" placeholder="203.0.113.10" />
+          </div>
+          <div>
+            <label for="srv-port">监听端口</label>
+            <input id="srv-port" type="number" value="443" min="1" max="65535" />
+          </div>
+          <div>
+            <label for="srv-sni">Reality SNI 域名</label>
+            <input id="srv-sni" placeholder="www.cloudflare.com" />
+          </div>
+          <div>
+            <label for="srv-log">日志级别</label>
+            <select id="srv-log">
+              <option value="info">info</option>
+              <option value="warn">warn</option>
+              <option value="error">error</option>
+              <option value="debug">debug</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2" style="margin-bottom:16px;">
+          <div>
+            <div class="stat-label">Reality 公钥 (Public Key)</div>
+            <div id="srv-pub" class="mono" style="color:var(--muted); word-break:break-all;">—</div>
+          </div>
+          <div>
+            <div class="stat-label">Short ID</div>
+            <div id="srv-sid" class="mono" style="color:var(--muted);">—</div>
+          </div>
+        </div>
+        <div class="row">
+          <button id="save-server-btn" class="btn primary">保存服务端设置</button>
+          <button id="regen-keys-btn" class="btn danger">重新生成 Reality 密钥对</button>
+          <a href="/api/server-config" class="btn" style="text-decoration:none;">下载 sing-box-server.json</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="stat-label" style="margin-bottom:6px;">VPS 一键启动命令</div>
+        <div class="mono" style="background:#0b0d12;padding:12px;border-radius:8px;border:1px solid var(--border);overflow-x:auto;">
+          ./deploy/install.sh deploy/sing-box-server.json
+        </div>
+      </div>
+    </section>
+
+    <!-- Logs -->
+    <section id="page-logs" class="page">
+      <h1>运行日志</h1>
+      <div class="subtitle">实时查看本地控制面和 sing-box 内核输出。</div>
+      <div class="card">
+        <div class="row" style="margin-bottom:12px;">
+          <button id="refresh-logs-btn" class="btn sm">刷新</button>
+          <button id="clear-logs-btn" class="btn sm danger">清空日志</button>
+        </div>
+        <div id="log-box" class="log-box">暂无日志</div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    let currentStatus = null;
+
+    function toast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, {
+        headers: { 'Content-Type': 'application/json' },
+        ...opts
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `请求失败 (${res.status})`);
+      return data;
+    }
+
+    // Navigation
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        $('page-' + btn.dataset.page).classList.add('active');
+        if (btn.dataset.page === 'logs') loadLogs();
+      });
+    });
+
+    function fmtUptime(sec) {
+      if (!sec) return '—';
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    }
+
+    async function loadStatus() {
+      const st = await api('/api/status');
+      currentStatus = st;
+      $('stat-server').textContent = `${st.server_addr}:${st.server_port}`;
+      $('stat-sni').textContent = st.reality_sni || '—';
+      $('stat-users').textContent = `${st.user_count} 个账号`;
+      $('stat-uptime').textContent = st.connected ? fmtUptime(st.uptime_seconds) : '—';
+
+      const pill = $('status-pill');
+      const pbtn = $('power-btn');
+      if (st.connected) {
+        pill.textContent = `已连接 · ${st.mode.toUpperCase()} (${st.listen_port})`;
+        pill.className = 'status-pill on';
+        pbtn.className = 'power-btn connected';
+        $('power-label').textContent = '断开连接';
+      } else {
+        pill.textContent = '未连接';
+        pill.className = 'status-pill';
+        pbtn.className = 'power-btn';
+        $('power-label').textContent = '点击连接';
+      }
+
+      const sbDot = $('sb-dot');
+      if (st.singbox_found) {
+        sbDot.className = 'dot ok';
+        $('sb-text').textContent = 'sing-box 内核就绪';
+        $('sb-banner').style.display = 'none';
+      } else {
+        sbDot.className = 'dot warn';
+        $('sb-text').textContent = '未找到 sing-box 内核';
+        $('sb-banner').style.display = 'block';
+      }
+    }
+
+    async function loadUsers() {
+      const users = await api('/api/users');
+      const sel = $('conn-user');
+      const prev = sel.value;
+      sel.innerHTML = users.map(u => `<option value="${u.name}">${u.name}</option>`).join('');
+      if (prev && users.some(u => u.name === prev)) sel.value = prev;
+
+      const tbody = $('users-tbody');
+      tbody.innerHTML = users.map(u => `
+        <tr>
+          <td><strong>${u.name}</strong></td>
+          <td class="mono" style="color:var(--muted)">${u.uuid}</td>
+          <td style="text-align:right;white-space:nowrap;">
+            <button class="btn sm" onclick="copyURI('${u.name}')">复制 URI</button>
+            <a class="btn sm" style="text-decoration:none;" href="/api/users/${encodeURIComponent(u.name)}/client-config">JSON</a>
+            <button class="btn sm danger" onclick="revokeUser('${u.name}')">吊销</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    window.copyURI = async function(name) {
+      try {
+        const data = await api(`/api/users/${encodeURIComponent(name)}/uri`);
+        await navigator.clipboard.writeText(data.uri);
+        toast(`已复制 ${name} 的 vless:// 链接`);
+      } catch (e) {
+        toast('复制失败：' + e.message);
+      }
+    };
+
+    window.revokeUser = async function(name) {
+      try {
+        await api(`/api/users/${encodeURIComponent(name)}`, { method: 'DELETE' });
+        toast(`已吊销用户 ${name}`);
+        await Promise.all([loadUsers(), loadStatus()]);
+      } catch (e) {
+        toast(e.message);
+      }
+    };
+
+    async function loadRouting() {
+      const r = await api('/api/routing');
+      $('route-default').value = r.default_route || 'proxy';
+      $('route-proxy-domains').value = (r.proxy_domains || []).join('\n');
+      $('route-proxy-cidrs').value = (r.proxy_cidrs || []).join('\n');
+      $('route-direct-cidrs').value = (r.direct_cidrs || []).join('\n');
+    }
+
+    async function loadServerConfig() {
+      const c = await api('/api/config');
+      $('srv-addr').value = c.server_addr;
+      $('srv-port').value = c.server_port;
+      $('srv-sni').value = c.reality_sni;
+      $('srv-log').value = c.log_level || 'info';
+      $('srv-pub').textContent = c.public_key || '—';
+      $('srv-sid').textContent = c.short_id || '—';
+    }
+
+    async function loadLogs() {
+      const logs = await api('/api/logs');
+      const box = $('log-box');
+      if (!logs || !logs.length) { box.textContent = '暂无日志'; return; }
+      box.innerHTML = logs.map(l => {
+        const cls = l.level === 'warn' ? 'log-warn' : (l.level === 'error' ? 'log-error' : '');
+        return `<div class="${cls}"><span class="log-time">[${l.time}]</span>[${l.level}] ${l.message.replace(/</g,'&lt;')}</div>`;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    const lines = id => $(id).value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+
+    $('power-btn').addEventListener('click', async () => {
+      try {
+        if (currentStatus && currentStatus.connected) {
+          await api('/api/disconnect', { method: 'POST' });
+          toast('已断开连接');
+        } else {
+          await api('/api/connect', {
+            method: 'POST',
+            body: JSON.stringify({
+              user: $('conn-user').value,
+              listen_port: parseInt($('conn-port').value, 10) || 10808,
+              enable_tun: $('conn-mode').value === 'tun'
+            })
+          });
+          toast('已启动连接');
+        }
+        await loadStatus();
+      } catch (e) {
+        toast(e.message);
+      }
+    });
+
+    $('add-user-btn').addEventListener('click', async () => {
+      const name = $('new-user-name').value.trim();
+      if (!name) return toast('请输入用户名');
+      try {
+        await api('/api/users', { method: 'POST', body: JSON.stringify({ name }) });
+        $('new-user-name').value = '';
+        toast(`已添加用户 ${name}`);
+        await Promise.all([loadUsers(), loadStatus()]);
+      } catch (e) {
+        toast(e.message);
+      }
+    });
+
+    $('save-routing-btn').addEventListener('click', async () => {
+      try {
+        await api('/api/routing', {
+          method: 'PUT',
+          body: JSON.stringify({
+            default_route: $('route-default').value,
+            proxy_domains: lines('route-proxy-domains'),
+            proxy_cidrs: lines('route-proxy-cidrs'),
+            direct_cidrs: lines('route-direct-cidrs')
+          })
+        });
+        toast('分流规则已保存');
+      } catch (e) {
+        toast(e.message);
+      }
+    });
+
+    async function saveServer(regenKeys) {
+      try {
+        await api('/api/config', {
+          method: 'POST',
+          body: JSON.stringify({
+            server_addr: $('srv-addr').value.trim(),
+            server_port: parseInt($('srv-port').value, 10) || 443,
+            reality_sni: $('srv-sni').value.trim(),
+            log_level: $('srv-log').value,
+            regen_keys: regenKeys
+          })
+        });
+        toast(regenKeys ? '已重新生成 Reality 密钥对' : '服务端设置已保存');
+        await Promise.all([loadServerConfig(), loadStatus()]);
+      } catch (e) {
+        toast(e.message);
+      }
+    }
+
+    $('save-server-btn').addEventListener('click', () => saveServer(false));
+    $('regen-keys-btn').addEventListener('click', () => saveServer(true));
+    $('refresh-logs-btn').addEventListener('click', loadLogs);
+    $('clear-logs-btn').addEventListener('click', async () => {
+      await api('/api/logs', { method: 'DELETE' });
+      loadLogs();
+    });
+
+    (async () => {
+      await Promise.all([loadStatus(), loadUsers(), loadRouting(), loadServerConfig(), loadLogs()]);
+      setInterval(() => loadStatus().catch(() => {}), 3000);
+    })();
+  </script>
+</body>
+</html>

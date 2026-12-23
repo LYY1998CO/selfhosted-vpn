@@ -1,71 +1,62 @@
 # selfhosted-vpn
 
-Self-hosted, open-source exit-node VPN / proxy manager built in **Go**, using **`sing-box`** (`VLESS + Reality`) as the default data plane.
+Self-hosted, open-source desktop VPN client & control plane built in **Go** with **`sing-box`** (`VLESS + Reality`) as the default data plane.
 
-## Features (v0.1.0)
-- **Zero paid domain/certificate required:** Generates real X25519 Reality keypairs and random short IDs via Go's `crypto/ecdh` and `crypto/rand`.
-- **Single-binary CLI (`vpnctl`):** Zero external Go dependencies; cross-compiles cleanly for Linux (amd64/arm64), macOS (amd64/arm64), and Windows (amd64).
-- **Multi-user management:** `user add`, `user list`, `user revoke` (refuses to delete the last user).
-- **Split-tunnel routing:** Configure `default_route` (`proxy` or `direct`), `proxy_domains`, `proxy_cidrs`, and `direct_cidrs`.
-- **Ready-to-use client export:**
-  - `render-client` for `sing-box` JSON (local mixed SOCKS5/HTTP proxy or optional `-tun` with remote DNS)
-  - `export-uri` for standard `vless://` share links (compatible with `sing-box`, `v2rayN`, `Shadowrocket`, `NekoBox`)
-- **Free-tier friendly deployment:** Docker Compose template capped at `128m` memory for 1 GB RAM VPS instances (such as Oracle Cloud Always Free).
+## v0.2.0 — Desktop App First (Windows / macOS / Linux)
+- **Single-binary desktop app (`vpn-desktop`):** Embedded modern UI (`go:embed`) + local REST API (`127.0.0.1:17890`). Zero external frontend dependencies.
+- **Product dashboard:** One-click **Connect / Disconnect**, Mixed Proxy vs. System TUN mode switcher, uptime & runtime kernel detection.
+- **User & subscription management:** Add / revoke users, copy standard `vless://` share URIs, download client JSON configs.
+- **Split-tunnel routing editor:** Configure `default_route` (`proxy` / `direct`), domain suffixes, proxy CIDRs, and direct bypass CIDRs directly in the UI.
+- **Server setup & Reality keys:** Configure VPS IP/port/SNI, regenerate X25519 Reality keypairs, download `sing-box-server.json`.
+- **Live log viewer:** Inspect control-plane and `sing-box` output in real time.
+- **CLI included (`vpnctl`):** Full headless automation for servers & CI.
 
-## End-to-End Quick Start
+## Quick Start
 
-### 1. Build `vpnctl`
+### Desktop App (Recommended — Windows First)
+See [clients/windows/README.md](clients/windows/README.md).
 ```bash
+# Build locally
 make build
-# Binary is at ./bin/vpnctl (or download from GitHub Releases)
+
+# Run desktop app (auto-opens browser UI at http://127.0.0.1:17890)
+./bin/vpn-desktop
 ```
 
-### 2. Initialize deployment config on your machine
+### Deploy Exit Node to Your Free VPS
 ```bash
-./bin/vpnctl init -server <YOUR_VPS_PUBLIC_IP> -port 443 -sni www.cloudflare.com
-./bin/vpnctl validate -config config.local.json
-```
-
-### 3. Manage users & split-tunnel rules
-```bash
-./bin/vpnctl user add -config config.local.json -name phone
-./bin/vpnctl user list -config config.local.json
-./bin/vpnctl route set -config config.local.json -default proxy -direct-cidrs 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
-```
-
-### 4. Render & deploy server config to your VPS
-```bash
+# Export sing-box-server.json from the Desktop UI (服务端配置) or CLI:
 ./bin/vpnctl render-server -config config.local.json -out deploy/sing-box-server.json
-# Copy deploy/ to your VPS and start:
 ./deploy/install.sh deploy/sing-box-server.json
 ```
 
-### 5. Connect from your device
+### Cross-Platform Release Build
 ```bash
-# Option A: Import share URI into your preferred client app
-./bin/vpnctl export-uri -config config.local.json -user default
-
-# Option B: Render sing-box client JSON (add -tun for system-wide TUN routing)
-./bin/vpnctl render-client -config config.local.json -user default -out client.json
-```
-
-## Development
-```bash
-make test     # Run unit tests
+make test     # Run all unit tests
 make vet      # Run go vet
-make release  # Cross-compile release binaries into dist/
+make release  # Build vpn-desktop & vpnctl for Windows/Linux/macOS into dist/
 ```
 
 ## Directory Layout
 ```text
-cmd/vpnctl/                  CLI entrypoint
+cmd/vpn-desktop/             Single-binary desktop app entrypoint
+cmd/vpnctl/                  Headless CLI entrypoint
+internal/app/                Shared service layer & sing-box process manager
+internal/server/             Local REST API & embedded SPA UI (web/index.html)
 internal/config/             Declarative deployment, Reality & routing models
 internal/control/            X25519 keygen, UUIDs, user CRUD & 0600 config IO
 internal/dataplane/          Pluggable data plane adapter interface
 internal/dataplane/singbox/  sing-box JSON renderer & vless:// URI exporter
+clients/windows/             Windows desktop usage & multi-platform roadmap
 deploy/                      Docker Compose template & install.sh
-.github/workflows/ci.yml     CI & tag-based GitHub Release workflow
+.github/workflows/ci.yml     Automated CI & tag-based GitHub Releases
 ```
 
+## Roadmap
+- [x] `v0.1.0` — Go CLI + `sing-box` (`VLESS + Reality`) + user CRUD + CI release
+- [x] `v0.2.0` — Single-binary Desktop App (`vpn-desktop`) with embedded UI & REST API (Windows-first release)
+- [ ] Wrap Desktop App in **Wails** for native OS window + system tray icon
+- [ ] Android client shell reusing the Go core + `VpnService`
+
 ## License
-MIT (feel free to change before publishing).
+MIT
