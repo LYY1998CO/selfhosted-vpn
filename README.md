@@ -2,6 +2,10 @@
 
 Self-hosted, open-source desktop VPN client & control plane built in **Go** with **`sing-box`** (`VLESS + Reality`) as the default data plane.
 
+## Documentation
+- **用户入门指南（User Guide）：** [docs/USER_GUIDE.md](docs/USER_GUIDE.md) — 免费 VPS 准备、Windows 桌面端安装、部署服务端、一键连接、分流与 FAQ
+- **开发者指南（Developer Guide）：** [docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md) — 架构设计、本地构建、REST API 参考、扩展数据面与多平台封装、CI 发版流程
+
 ## v0.2.0 — Desktop App First (Windows / macOS / Linux)
 - **Single-binary desktop app (`vpn-desktop`):** Embedded modern UI (`go:embed`) + local REST API (`127.0.0.1:17890`). Zero external frontend dependencies.
 - **Product dashboard:** One-click **Connect / Disconnect**, Mixed Proxy vs. System TUN mode switcher, uptime & runtime kernel detection.
