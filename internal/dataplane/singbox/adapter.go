@@ -102,15 +102,18 @@ type routeRule struct {
 }
 
 type routeConfig struct {
-	Rules               []routeRule `json:"rules,omitempty"`
-	Final               string      `json:"final"`
-	AutoDetectInterface bool        `json:"auto_detect_interface,omitempty"`
+	Rules                 []routeRule `json:"rules,omitempty"`
+	Final                 string      `json:"final"`
+	AutoDetectInterface   bool        `json:"auto_detect_interface,omitempty"`
+	DefaultDomainResolver string      `json:"default_domain_resolver,omitempty"`
 }
 
 type dnsServer struct {
-	Tag     string `json:"tag"`
-	Address string `json:"address"`
-	Detour  string `json:"detour,omitempty"`
+	Type       string `json:"type"`
+	Tag        string `json:"tag"`
+	Server     string `json:"server,omitempty"`
+	ServerPort int    `json:"server_port,omitempty"`
+	Detour     string `json:"detour,omitempty"`
 }
 
 type dnsConfig struct {
@@ -240,12 +243,15 @@ func (a *Adapter) RenderClient(cfg *config.DeploymentConfig, userName string, op
 		})
 		dns = &dnsConfig{
 			Servers: []dnsServer{
-				{Tag: "remote", Address: "https://1.1.1.1/dns-query", Detour: "proxy"},
-				{Tag: "local", Address: "local", Detour: "direct"},
+				{Type: "https", Tag: "remote", Server: "1.1.1.1", Detour: "proxy"},
+				{Type: "local", Tag: "local"},
 			},
 			Final: "remote",
 		}
-		rules = append(rules, routeRule{Protocol: "dns", Action: "hijack-dns"})
+		rules = append(rules,
+			routeRule{Action: "sniff"},
+			routeRule{Protocol: "dns", Action: "hijack-dns"},
+		)
 	}
 
 	if len(cfg.Routing.DirectCIDRs) > 0 {
@@ -290,6 +296,11 @@ func (a *Adapter) RenderClient(cfg *config.DeploymentConfig, userName string, op
 		}
 	}
 
+	defaultResolver := ""
+	if opts.EnableTUN {
+		defaultResolver = "local"
+	}
+
 	bc := boxConfig{
 		Log:      logConfig{Level: level, Timestamp: true},
 		DNS:      dns,
@@ -307,9 +318,10 @@ func (a *Adapter) RenderClient(cfg *config.DeploymentConfig, userName string, op
 			{Type: "direct", Tag: "direct"},
 		},
 		Route: routeConfig{
-			Rules:               rules,
-			Final:               finalOutbound,
-			AutoDetectInterface: opts.EnableTUN,
+			Rules:                 rules,
+			Final:                 finalOutbound,
+			AutoDetectInterface:   opts.EnableTUN,
+			DefaultDomainResolver: defaultResolver,
 		},
 	}
 	return json.MarshalIndent(bc, "", "  ")

@@ -21,6 +21,19 @@ jobs:
       - run: go vet ./...
       - run: go test -v ./...
       - run: go build ./...
+      - name: Validate rendered configs with sing-box check
+        run: |
+          set -euo pipefail
+          SB_VER=1.14.11
+          curl -fsSL "https://github.com/SagerNet/sing-box/releases/download/v${SB_VER}/sing-box-${SB_VER}-linux-amd64.tar.gz" | tar -xz -C /tmp
+          SB="/tmp/sing-box-${SB_VER}-linux-amd64/sing-box"
+          go run ./cmd/vpnctl init -out /tmp/ci-cfg.json -server 203.0.113.10 -port 443 -sni www.cloudflare.com
+          go run ./cmd/vpnctl render-server -config /tmp/ci-cfg.json -out /tmp/ci-server.json
+          go run ./cmd/vpnctl render-client -config /tmp/ci-cfg.json -user default -out /tmp/ci-client-mixed.json
+          go run ./cmd/vpnctl render-client -config /tmp/ci-cfg.json -user default -tun -out /tmp/ci-client-tun.json
+          "$SB" check -c /tmp/ci-server.json
+          "$SB" check -c /tmp/ci-client-mixed.json
+          "$SB" check -c /tmp/ci-client-tun.json
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
